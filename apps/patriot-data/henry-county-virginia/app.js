@@ -289,7 +289,8 @@
     var type = typeSelect.value;
 
     function recordMatches(r) {
-      if (first && !matchesNamePart(r, first, r.first)) return false;
+      // First name searches the first name only, never details or notes.
+      if (first && r.first.toLowerCase().indexOf(first) === -1) return false;
       if (last && !matchesNamePart(r, last, r.last)) return false;
       if (type && r.tags.indexOf(type) === -1) return false;
       return true;
