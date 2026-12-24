@@ -635,3 +635,11 @@ main {
 
 .modal-record .modal-tags { margin-bottom: 10px; }
 .modal-record .modal-fields { border-top: none; padding-top: 0; }
+
+.ledger-heading {
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--ink-soft);
+  padding: 26px 4px 8px;
+  border-bottom: 1px solid var(--brass);
+}

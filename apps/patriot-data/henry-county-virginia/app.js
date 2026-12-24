@@ -271,6 +271,7 @@
   var qClear = document.getElementById("q-clear");
   var searchPage = 1;
   var lastResults = [];
+  var mentionedOnly = new Set();
 
   function matchesNamePart(record, needle, structuredValue) {
     if (!needle) return true;
@@ -296,11 +297,22 @@
       return true;
     }
 
+    // People whose own last name matches come first. Those found only through
+    // record details or a Doss Note are listed after them, under a heading.
+    mentionedOnly = new Set();
+
     // A name is listed if any one of its records matches the whole query.
     lastResults = PEOPLE.filter(function (p) {
-      return p.records.some(recordMatches);
+      var matches = p.records.filter(recordMatches);
+      if (!matches.length) return false;
+      var byName = !last || matches.some(function (r) {
+        return r.last.toLowerCase().indexOf(last) !== -1;
+      });
+      if (!byName) mentionedOnly.add(p.id);
+      return true;
     }).sort(function (a, b) {
-      return a.last.toUpperCase().localeCompare(b.last.toUpperCase()) ||
+      return (mentionedOnly.has(a.id) - mentionedOnly.has(b.id)) ||
+             a.last.toUpperCase().localeCompare(b.last.toUpperCase()) ||
              a.first.toUpperCase().localeCompare(b.first.toUpperCase());
     });
 
@@ -340,6 +352,19 @@
       " \u2014 showing " + (start + 1) + "\u2013" + (start + slice.length);
 
     renderList(searchList, slice);
+
+    // Heading above the first "mentioned" row on this page.
+    var firstMention = slice.findIndex(function (p) { return mentionedOnly.has(p.id); });
+    if (firstMention !== -1) {
+      var heading = document.createElement("li");
+      heading.className = "ledger-heading";
+      // "Also" only makes sense when some names matched directly.
+      heading.textContent = mentionedOnly.size === lastResults.length
+        ? "Mentioned in these records"
+        : "Also mentioned in these records";
+      searchList.insertBefore(heading, searchList.children[firstMention]);
+    }
+
     renderPager(searchPager, searchPage, totalPages, function (p) {
       renderSearchPage(p);
       panelSearch.scrollIntoView({ block: "start", behavior: "smooth" });
