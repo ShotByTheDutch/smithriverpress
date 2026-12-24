@@ -4,6 +4,69 @@
   var PAGE_SIZE = 20;
 
   // ---------------------------------------------------------------
+  // Group records that share a name
+  // ---------------------------------------------------------------
+  // Display only: data.js is never changed, and grouping does NOT mean the
+  // records describe the same person. Records group when the last name, the
+  // first name and any Jr./Sr. match. Only these clerk abbreviations are
+  // treated as the full name; different spellings stay separate.
+  var ABBREVIATIONS = {
+    "wm.": "william", "willm": "william", "jno.": "john", "thos.": "thomas",
+    "benja.": "benjamin", "chs.": "charles", "geo.": "george", "jos.": "joseph",
+    "jona.": "jonathan", "rd.": "richard", "robt.": "robert",
+    "sam'l": "samuel", "sam.": "samuel", "mich'l": "michael"
+  };
+
+  function nameKey(r) {
+    var first = r.first.trim().toLowerCase();
+    if (!first) return "record-" + r.id; // no first name: never group
+    var generation = /^(Jr|Sr)\./.test(r.prefix) ? r.prefix : "";
+    return [r.last.trim().toLowerCase(), ABBREVIATIONS[first] || first, generation].join("|");
+  }
+
+  function buildPeople(records) {
+    var byKey = new Map();
+    records.forEach(function (r) {
+      var key = nameKey(r);
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push(r);
+    });
+
+    return Array.from(byKey.values()).map(function (group) {
+      group.sort(function (a, b) {
+        return a.source.localeCompare(b.source) || a.id - b.id;
+      });
+      // Head the row with the spelled-out first name if any record has one.
+      var lead = group.find(function (r) {
+        return !ABBREVIATIONS[r.first.trim().toLowerCase()];
+      }) || group[0];
+      var tags = [];
+      group.forEach(function (r) {
+        r.tags.forEach(function (t) { if (tags.indexOf(t) === -1) tags.push(t); });
+      });
+      return {
+        id: group[0].id,
+        first: lead.first,
+        last: lead.last,
+        prefix: lead.prefix,
+        tags: tags,
+        source: group[0].source,
+        records: group
+      };
+    });
+  }
+
+  var PEOPLE = buildPeople(PATRIOTS);
+
+  function hasNote(r) {
+    return !!(r.doss_notes && r.doss_notes.trim());
+  }
+
+  function unique(values) {
+    return values.filter(function (v, i) { return values.indexOf(v) === i; });
+  }
+
+  // ---------------------------------------------------------------
   // Tabs
   // ---------------------------------------------------------------
   var tabBrowse = document.getElementById("tab-browse");
@@ -48,6 +111,10 @@
     return r.tags.indexOf("Refused Oath") !== -1;
   }
 
+  function allRefused(person) {
+    return person.records.every(isRefused);
+  }
+
   function sealSvg(refused, extraClass) {
     return (
       '<svg class="seal ' + (extraClass || "") + (refused ? " is-refused" : "") + '" viewBox="0 0 64 64" aria-hidden="true">' +
@@ -71,23 +138,27 @@
     });
   }
 
-  function renderRow(r) {
+  function renderRow(p) {
     var li = document.createElement("li");
     li.className = "ledger-row";
-    var refused = isRefused(r);
-    var hasNote = !!(r.doss_notes && r.doss_notes.trim());
+    var count = p.records.length;
+    var snippet = count === 1
+      ? p.records[0].detail || p.records[0].source
+      : unique(p.records.map(function (r) { return r.source; })).join(" \u00b7 ");
     li.innerHTML =
-      sealSvg(refused) +
+      sealSvg(allRefused(p)) +
       '<div class="ledger-row__body">' +
       '<p class="ledger-row__name">' +
-      escapeHtml(displayName(r)) +
-      (r.prefix ? ' <span class="prefix">' + escapeHtml(r.prefix) + "</span>" : "") +
-      (hasNote ? ' <span class="note-flag" title="Has a Doss note">&#9998; Note</span>' : "") +
+      escapeHtml(displayName(p)) +
+      (p.prefix ? ' <span class="prefix">' + escapeHtml(p.prefix) + "</span>" : "") +
+      (count > 1 ? ' <span class="record-count">' + count + " records</span>" : "") +
+      (p.records.some(hasNote) ? ' <span class="note-flag" title="Has a Doss note">&#9998; Note</span>' : "") +
       "</p>" +
-      '<div class="ledger-tags">' + tagChipsHtml(r.tags) + "</div>" +
-      '<p class="ledger-row__snippet">' + escapeHtml(r.detail || r.source) + "</p>" +
+      '<div class="ledger-tags">' + tagChipsHtml(p.tags) + "</div>" +
+      '<p class="ledger-row__snippet">' + escapeHtml(snippet) + "</p>" +
       "</div>" +
-      '<button class="ledger-row__action" data-id="' + r.id + '">View record &rarr;</button>';
+      '<button class="ledger-row__action" data-id="' + p.id + '">' +
+      (count > 1 ? "View records" : "View record") + " &rarr;</button>";
     return li;
   }
 
@@ -126,8 +197,8 @@
       var btn = e.target.closest(".ledger-row__action");
       if (!btn) return;
       var id = Number(btn.getAttribute("data-id"));
-      var record = PATRIOTS.find(function (r) { return r.id === id; });
-      if (record) openModal(record);
+      var person = PEOPLE.find(function (p) { return p.id === id; });
+      if (person) openModal(person);
     });
   }
 
@@ -140,8 +211,8 @@
   var browseSort = document.getElementById("browse-sort");
   var browsePage = 1;
 
-  function sortedPatriots() {
-    var arr = PATRIOTS.slice();
+  function sortedPeople() {
+    var arr = PEOPLE.slice();
     var mode = browseSort.value;
     if (mode === "first-asc") {
       arr.sort(function (a, b) {
@@ -166,7 +237,7 @@
   }
 
   function renderBrowsePage(page) {
-    var arr = sortedPatriots();
+    var arr = sortedPeople();
     var totalPages = Math.max(1, Math.ceil(arr.length / PAGE_SIZE));
     browsePage = Math.min(Math.max(1, page), totalPages);
     var start = (browsePage - 1) * PAGE_SIZE;
@@ -174,7 +245,7 @@
 
     browseCount.textContent =
       "Showing " + (start + 1) + "\u2013" + (start + slice.length) +
-      " of " + arr.length + " records";
+      " of " + arr.length + " names (" + PATRIOTS.length + " records)";
 
     renderList(browseList, slice);
     renderPager(browsePager, browsePage, totalPages, function (p) {
@@ -217,11 +288,16 @@
     var last = qLast.value.trim().toLowerCase();
     var type = typeSelect.value;
 
-    lastResults = PATRIOTS.filter(function (r) {
+    function recordMatches(r) {
       if (first && !matchesNamePart(r, first, r.first)) return false;
       if (last && !matchesNamePart(r, last, r.last)) return false;
       if (type && r.tags.indexOf(type) === -1) return false;
       return true;
+    }
+
+    // A name is listed if any one of its records matches the whole query.
+    lastResults = PEOPLE.filter(function (p) {
+      return p.records.some(recordMatches);
     }).sort(function (a, b) {
       return a.last.toUpperCase().localeCompare(b.last.toUpperCase()) ||
              a.first.toUpperCase().localeCompare(b.first.toUpperCase());
@@ -256,8 +332,10 @@
 
     searchEmpty.classList.add("is-hidden");
     searchToolbar.classList.remove("is-hidden");
+    var recordTotal = lastResults.reduce(function (n, p) { return n + p.records.length; }, 0);
     searchCount.textContent =
-      "Found " + lastResults.length + " matching record" + (lastResults.length === 1 ? "" : "s") +
+      "Found " + lastResults.length + " matching name" + (lastResults.length === 1 ? "" : "s") +
+      " (" + recordTotal + " record" + (recordTotal === 1 ? "" : "s") + ")" +
       " \u2014 showing " + (start + 1) + "\u2013" + (start + slice.length);
 
     renderList(searchList, slice);
@@ -302,34 +380,62 @@
     return "<dt>" + escapeHtml(dt) + "</dt><dd>" + escapeHtml(dd) + "</dd>";
   }
 
-  function openModal(r) {
-    lastFocused = document.activeElement;
-    var refused = isRefused(r);
+  // Holds the separate blocks shown when a name has more than one record.
+  var modalRecords = document.createElement("div");
+  modalCitation.parentNode.appendChild(modalRecords);
 
-    modalSeal.classList.toggle("seal--modal", true);
-    modalSeal.classList.toggle("is-refused", refused);
-
-    modalName.textContent = displayName(r) + (r.prefix ? ", " + r.prefix : "");
-    modalMeta.textContent = r.source + (r.sourceList ? " \u2014 " + r.sourceList : "");
-    modalTags.innerHTML = tagChipsHtml(r.tags);
-
-    modalFields.innerHTML =
-      field("Also recorded as", r.alternate) +
+  function fieldsHtml(r) {
+    return field("Also recorded as", r.alternate) +
       field("Rank", r.rank) +
       field("Service detail", r.detail) +
       field("Dates", r.dates);
+  }
 
-    modalCitation.textContent = r.citation;
+  function metaText(r) {
+    return r.source + (r.sourceList ? " \u2014 " + r.sourceList : "");
+  }
 
-    if (r.doss_notes && r.doss_notes.trim()) {
-      modalNote.textContent = r.doss_notes;
-      modalNote.classList.remove("is-hidden");
-    } else {
-      modalNote.textContent = "";
-      modalNote.classList.add("is-hidden");
-    }
+  function recordHtml(r, i, total) {
+    var asWritten = r.last + ", " + r.first + (r.prefix ? ", " + r.prefix : "");
+    return '<section class="modal-record">' +
+      "<h3>Record " + (i + 1) + " of " + total + "</h3>" +
+      '<p class="modal-record__name">Written as: ' + escapeHtml(asWritten) + "</p>" +
+      '<p class="modal-meta">' + escapeHtml(metaText(r)) + "</p>" +
+      '<div class="modal-tags">' + tagChipsHtml(r.tags) + "</div>" +
+      '<dl class="modal-fields">' + fieldsHtml(r) + "</dl>" +
+      (hasNote(r) ? '<p class="doss-note">' + escapeHtml(r.doss_notes) + "</p>" : "") +
+      '<p class="modal-citation">' + escapeHtml(r.citation) + "</p>" +
+      "</section>";
+  }
+
+  function openModal(p) {
+    lastFocused = document.activeElement;
+    var total = p.records.length;
+    var single = total === 1;
+    var r = p.records[0];
+
+    modalSeal.classList.toggle("seal--modal", true);
+    modalSeal.classList.toggle("is-refused", allRefused(p));
+
+    modalName.textContent = displayName(p) + (p.prefix ? ", " + p.prefix : "");
+    modalMeta.textContent = single
+      ? metaText(r)
+      : total + " records share this name. We can\u2019t confirm they refer to the same person.";
+
+    [modalTags, modalFields, modalCitation].forEach(function (el) {
+      el.classList.toggle("is-hidden", !single);
+    });
+    modalTags.innerHTML = single ? tagChipsHtml(r.tags) : "";
+    modalFields.innerHTML = single ? fieldsHtml(r) : "";
+    modalCitation.textContent = single ? r.citation : "";
+    modalNote.textContent = single && hasNote(r) ? r.doss_notes : "";
+    modalNote.classList.toggle("is-hidden", !(single && hasNote(r)));
+    modalRecords.innerHTML = single
+      ? ""
+      : p.records.map(function (rec, i) { return recordHtml(rec, i, total); }).join("");
 
     overlay.classList.remove("is-hidden");
+    overlay.scrollTop = 0;
     document.body.style.overflow = "hidden";
     modalClose.focus();
   }

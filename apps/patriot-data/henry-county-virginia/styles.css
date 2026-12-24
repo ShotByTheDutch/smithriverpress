@@ -601,3 +601,37 @@ main {
   .ledger-row__name { font-size: 17px; }
   .modal { padding: 34px 20px 24px; }
 }
+
+/* ---------------- Names with several records ---------------- */
+
+.record-count {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border: 1px solid var(--paper-line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.modal-record {
+  border-top: 2px solid var(--paper-line);
+  padding-top: 14px;
+  margin-top: 18px;
+}
+
+.modal-record h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 20px;
+  margin: 0;
+}
+
+.modal-record__name { margin: 2px 0 4px; }
+
+.modal-record .modal-tags { margin-bottom: 10px; }
+.modal-record .modal-fields { border-top: none; padding-top: 0; }
