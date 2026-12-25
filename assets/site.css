@@ -120,3 +120,18 @@ main > h1{font-size:clamp(2.2rem,5vw,3.4rem)}
 @media (min-width:641px){
   .details{grid-template-columns:max-content 1fr;column-gap:2rem}
 }
+/* ---- Featured book (home) ---- */
+.feature{display:grid;grid-template-columns:minmax(0,13rem) 1fr;gap:2rem;align-items:center;max-width:43rem;margin:0 auto 2.5rem;padding:1.75rem;background:var(--paper-deep);border-top:4px solid var(--pine);text-align:left}
+.feature__cover{display:block;transition:transform .2s}
+.feature__cover img{display:block;width:100%;height:auto;border-radius:2px;box-shadow:0 8px 22px rgba(42,43,37,.35)}
+.feature h2{margin:.25rem 0;font-size:1.9rem;line-height:1.15;text-wrap:balance}
+.feature p{margin:0 0 1rem}
+.feature .feature__date{margin:0;font-style:italic;font-size:.98rem;color:var(--river)}
+.feature .feature__author{margin:0 0 .75rem;font-weight:600}
+.stamp--solid{background:var(--pine);color:var(--paper)}
+.stamp--solid:hover{background:var(--river);border-color:var(--river);color:var(--paper)}
+@media (prefers-reduced-motion:no-preference){.feature__cover:hover{transform:translateY(-4px)}}
+@media (max-width:600px){
+  .feature{grid-template-columns:1fr;gap:1.25rem;text-align:center;padding:1.5rem 1.25rem}
+  .feature__cover{width:12rem;margin:0 auto}
+}
