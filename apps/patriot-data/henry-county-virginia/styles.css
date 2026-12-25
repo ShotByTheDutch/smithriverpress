@@ -655,3 +655,27 @@ main {
   padding: 26px 4px 8px;
   border-bottom: 1px solid var(--brass);
 }
+
+/* "Work in progress" notice under the byline */
+.wip {
+  margin: 8px 0 8px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.wip strong {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  font-family: var(--mono);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--wax);
+  background: rgba(139, 51, 36, 0.08);
+  border: 1px solid var(--wax-soft);
+  border-radius: var(--radius);
+}
