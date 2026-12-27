@@ -1,12 +1,25 @@
 (function () {
   "use strict";
 
-  var PAGE_SIZE = 20;
+  var MAX_RESULTS = 25;
+  var MIN_LETTERS = 2;
+
+  // Records arrive scrambled (see scramble.py). This deters casual copying;
+  // it is not encryption.
+  var PATRIOTS = (function (packed) {
+    var KEY = "smith-river";
+    var bin = atob(packed);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i) ^ KEY.charCodeAt(i % KEY.length);
+    }
+    return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  })(PATRIOTS_PACKED);
 
   // ---------------------------------------------------------------
   // Group records that share a name
   // ---------------------------------------------------------------
-  // Display only: data.js is never changed, and grouping does NOT mean the
+  // Display only: the records are never changed, and grouping does NOT mean the
   // records describe the same person. Records group when the last name, the
   // first name and any Jr./Sr. match. Only these clerk abbreviations are
   // treated as the full name; different spellings stay separate.
@@ -65,28 +78,6 @@
   function unique(values) {
     return values.filter(function (v, i) { return values.indexOf(v) === i; });
   }
-
-  // ---------------------------------------------------------------
-  // Tabs
-  // ---------------------------------------------------------------
-  var tabBrowse = document.getElementById("tab-browse");
-  var tabSearch = document.getElementById("tab-search");
-  var panelBrowse = document.getElementById("panel-browse");
-  var panelSearch = document.getElementById("panel-search");
-
-  function activateTab(name) {
-    var browseActive = name === "browse";
-    tabBrowse.setAttribute("aria-selected", String(browseActive));
-    tabSearch.setAttribute("aria-selected", String(!browseActive));
-    panelBrowse.classList.toggle("is-hidden", !browseActive);
-    panelSearch.classList.toggle("is-hidden", browseActive);
-  }
-
-  tabBrowse.addEventListener("click", function () { activateTab("browse"); });
-  tabSearch.addEventListener("click", function () {
-    activateTab("search");
-    document.getElementById("q-first").focus();
-  });
 
   // ---------------------------------------------------------------
   // Populate service-type dropdown from data.js
@@ -169,28 +160,6 @@
     container.appendChild(frag);
   }
 
-  function renderPager(container, page, totalPages, onGo) {
-    container.innerHTML = "";
-    if (totalPages <= 1) return;
-    var prev = document.createElement("button");
-    prev.textContent = "\u2039 Prev";
-    prev.disabled = page <= 1;
-    prev.addEventListener("click", function () { onGo(page - 1); });
-
-    var folio = document.createElement("span");
-    folio.className = "folio";
-    folio.textContent = "Folio " + page + " of " + totalPages;
-
-    var next = document.createElement("button");
-    next.textContent = "Next \u203a";
-    next.disabled = page >= totalPages;
-    next.addEventListener("click", function () { onGo(page + 1); });
-
-    container.appendChild(prev);
-    container.appendChild(folio);
-    container.appendChild(next);
-  }
-
   // Event delegation for "View record" buttons
   function wireRowClicks(container) {
     container.addEventListener("click", function (e) {
@@ -203,73 +172,16 @@
   }
 
   // ---------------------------------------------------------------
-  // Browse
-  // ---------------------------------------------------------------
-  var browseList = document.getElementById("browse-list");
-  var browsePager = document.getElementById("browse-pager");
-  var browseCount = document.getElementById("browse-count");
-  var browseSort = document.getElementById("browse-sort");
-  var browsePage = 1;
-
-  function sortedPeople() {
-    var arr = PEOPLE.slice();
-    var mode = browseSort.value;
-    if (mode === "first-asc") {
-      arr.sort(function (a, b) {
-        return a.first.toUpperCase().localeCompare(b.first.toUpperCase()) ||
-               a.last.toUpperCase().localeCompare(b.last.toUpperCase());
-      });
-    } else if (mode === "source") {
-      arr.sort(function (a, b) {
-        return a.source.localeCompare(b.source) ||
-               a.last.toUpperCase().localeCompare(b.last.toUpperCase());
-      });
-    }
-    // default: already sorted last-asc from data.js generation, but re-sort
-    // defensively in case order was disturbed.
-    else {
-      arr.sort(function (a, b) {
-        return a.last.toUpperCase().localeCompare(b.last.toUpperCase()) ||
-               a.first.toUpperCase().localeCompare(b.first.toUpperCase());
-      });
-    }
-    return arr;
-  }
-
-  function renderBrowsePage(page) {
-    var arr = sortedPeople();
-    var totalPages = Math.max(1, Math.ceil(arr.length / PAGE_SIZE));
-    browsePage = Math.min(Math.max(1, page), totalPages);
-    var start = (browsePage - 1) * PAGE_SIZE;
-    var slice = arr.slice(start, start + PAGE_SIZE);
-
-    browseCount.textContent =
-      "Showing " + (start + 1) + "\u2013" + (start + slice.length) +
-      " of " + arr.length + " names (" + PATRIOTS.length + " records)";
-
-    renderList(browseList, slice);
-    renderPager(browsePager, browsePage, totalPages, function (p) {
-      renderBrowsePage(p);
-      panelBrowse.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
-  }
-
-  browseSort.addEventListener("change", function () { renderBrowsePage(1); });
-  wireRowClicks(browseList);
-
-  // ---------------------------------------------------------------
   // Search
   // ---------------------------------------------------------------
   var searchForm = document.getElementById("search-form");
   var searchList = document.getElementById("search-list");
-  var searchPager = document.getElementById("search-pager");
   var searchCount = document.getElementById("search-count");
   var searchToolbar = document.getElementById("search-toolbar");
   var searchEmpty = document.getElementById("search-empty");
   var qFirst = document.getElementById("q-first");
   var qLast = document.getElementById("q-last");
   var qClear = document.getElementById("q-clear");
-  var searchPage = 1;
   var lastResults = [];
   var mentionedOnly = new Set();
 
@@ -301,6 +213,16 @@
     // record details or a Doss Note are listed after them, under a heading.
     mentionedOnly = new Set();
 
+    searchList.innerHTML = "";
+    searchEmpty.classList.add("is-hidden");
+    searchToolbar.classList.remove("is-hidden");
+
+    if (first.length < MIN_LETTERS && last.length < MIN_LETTERS) {
+      searchCount.textContent =
+        "Type at least " + MIN_LETTERS + " letters of a first or last name.";
+      return;
+    }
+
     // A name is listed if any one of its records matches the whole query.
     lastResults = PEOPLE.filter(function (p) {
       var matches = p.records.filter(recordMatches);
@@ -316,45 +238,31 @@
              a.first.toUpperCase().localeCompare(b.first.toUpperCase());
     });
 
-    renderSearchPage(1);
+    renderResults();
   }
 
-  function renderSearchPage(page) {
-    var totalPages = Math.max(1, Math.ceil(lastResults.length / PAGE_SIZE));
-    searchPage = Math.min(Math.max(1, page), totalPages);
-    var start = (searchPage - 1) * PAGE_SIZE;
-    var slice = lastResults.slice(start, start + PAGE_SIZE);
-
-    var hasQuery = qFirst.value.trim() || qLast.value.trim() || typeSelect.value;
-
-    if (!hasQuery) {
-      searchToolbar.classList.add("is-hidden");
-      searchEmpty.classList.add("is-hidden");
-      searchList.innerHTML = "";
-      searchPager.innerHTML = "";
-      return;
-    }
-
+  function renderResults() {
     if (lastResults.length === 0) {
       searchToolbar.classList.add("is-hidden");
       searchEmpty.classList.remove("is-hidden");
-      searchList.innerHTML = "";
-      searchPager.innerHTML = "";
       return;
     }
 
+    var shown = lastResults.slice(0, MAX_RESULTS);
     searchEmpty.classList.add("is-hidden");
     searchToolbar.classList.remove("is-hidden");
     var recordTotal = lastResults.reduce(function (n, p) { return n + p.records.length; }, 0);
     searchCount.textContent =
       "Found " + lastResults.length + " matching name" + (lastResults.length === 1 ? "" : "s") +
       " (" + recordTotal + " record" + (recordTotal === 1 ? "" : "s") + ")" +
-      " \u2014 showing " + (start + 1) + "\u2013" + (start + slice.length);
+      (lastResults.length > MAX_RESULTS
+        ? ". Showing the first " + MAX_RESULTS + " \u2014 add more of the name to narrow it down."
+        : "");
 
-    renderList(searchList, slice);
+    renderList(searchList, shown);
 
-    // Heading above the first "mentioned" row on this page.
-    var firstMention = slice.findIndex(function (p) { return mentionedOnly.has(p.id); });
+    // Heading above the first "mentioned" row shown.
+    var firstMention = shown.findIndex(function (p) { return mentionedOnly.has(p.id); });
     if (firstMention !== -1) {
       var heading = document.createElement("li");
       heading.className = "ledger-heading";
@@ -364,11 +272,6 @@
         : "Also mentioned in these records";
       searchList.insertBefore(heading, searchList.children[firstMention]);
     }
-
-    renderPager(searchPager, searchPage, totalPages, function (p) {
-      renderSearchPage(p);
-      panelSearch.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
   }
 
   searchForm.addEventListener("submit", function (e) {
@@ -381,7 +284,10 @@
     qLast.value = "";
     typeSelect.value = "";
     lastResults = [];
-    renderSearchPage(1);
+    searchList.innerHTML = "";
+    searchCount.textContent = "";
+    searchToolbar.classList.add("is-hidden");
+    searchEmpty.classList.add("is-hidden");
   });
 
   wireRowClicks(searchList);
@@ -479,10 +385,4 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !overlay.classList.contains("is-hidden")) closeModal();
   });
-
-  // ---------------------------------------------------------------
-  // Init
-  // ---------------------------------------------------------------
-  renderBrowsePage(1);
-  renderSearchPage(1);
-})(); 
+})();

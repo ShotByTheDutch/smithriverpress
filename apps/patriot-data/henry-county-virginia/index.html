@@ -56,37 +56,14 @@
         <p class="wip"><strong>Work in progress</strong> Records are still being checked.</p>
       </div>
     </div>
-    <nav class="tabs" role="tablist" aria-label="Database views">
-      <button class="tab" id="tab-browse" role="tab" aria-selected="true" aria-controls="panel-browse">Browse the Ledger</button>
-      <button class="tab" id="tab-search" role="tab" aria-selected="false" aria-controls="panel-search">Search Records</button>
-    </nav>
   </div>
   <div class="brass-rule" aria-hidden="true"></div>
 </header>
 
 <main id="main">
 
-  <!-- ================= BROWSE ================= -->
-  <section id="panel-browse" class="panel" role="tabpanel" aria-labelledby="tab-browse">
-    <div class="toolbar">
-      <p class="result-count" id="browse-count" aria-live="polite"></p>
-      <label class="sort-control">
-        <span>Sort by</span>
-        <select id="browse-sort">
-          <option value="last-asc">Last name, A&ndash;Z</option>
-          <option value="first-asc">First name, A&ndash;Z</option>
-          <option value="source">Source</option>
-        </select>
-      </label>
-    </div>
-
-    <ol class="ledger" id="browse-list" aria-live="polite"></ol>
-
-    <nav class="pager" id="browse-pager" aria-label="Browse pagination"></nav>
-  </section>
-
   <!-- ================= SEARCH ================= -->
-  <section id="panel-search" class="panel is-hidden" role="tabpanel" aria-labelledby="tab-search">
+  <section id="panel-search" class="panel" aria-label="Search records">
 
     <form class="query-slip" id="search-form">
       <p class="query-slip__label">Query the Record</p>
@@ -123,8 +100,6 @@
       spelling &mdash; many names in these records were spelled several different
       ways by 18th-century clerks.
     </p>
-
-    <nav class="pager" id="search-pager" aria-label="Search results pagination"></nav>
   </section>
 
 </main>
@@ -181,8 +156,8 @@
   </defs>
 </svg>
 
-<script src="data.js" defer></script>
-<script src="app.js" defer></script>
+<script src="data.js?v=2" defer></script>
+<script src="app.js?v=2" defer></script>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "f430662f1c8f47e9a904e8ae1ee07d64"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
